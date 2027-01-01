@@ -10,51 +10,27 @@
 #' @export
 get_tags <- function(artist_vector) {
 
-  total <- length(artist_vector)
-
-  #length of tags not known need to store list of data.tables and rbind later
-  dt_list <- replicate(total, NA, simplify = FALSE)
-
-  #get XML files
-  artists_encoded <- sapply(artist_vector, function(x) URLencode(x, reserved = TRUE))
-  lastfm_urls <- paste0(
-    api_root,
-    "artist.gettoptags&",
-    "artist=",
-    artists_encoded,
-    "&autocorrect=0",
-    "&api_key=",
-    api_key
+  results <- fetch(
+    build_urls("artist.gettoptags", artist = artist_vector, autocorrect = 0),
+    function(parsed_xml) {
+      entries <- xml_find_all(parsed_xml, "./toptags/tag")
+      data.table(
+        tag = child_text(entries, "name"),
+        tag_freq = as.integer(child_text(entries, "count"))
+      )
+    }
   )
 
-  pb <- txtProgressBar(min = 0, max = total, style = 3)
-  add_data <- function(response){
-    dt_index <- which(lastfm_urls == response$url)
-    current_artist = artist_vector[dt_index]
-    parsed_xml <- read_xml(parse_content(response))
-    entries <- xml_find_all(parsed_xml, ".//tag")
-    tags <- xml_text(xml_find_all(entries, './/name'))
-    counts <- as.integer(xml_text(xml_find_all(entries, './/count')))
-    tags_dt <- data.table(
-      artist = rep(current_artist, length(tags)),
-      tag = tags,
-      tag_freq = counts
-    )
-    if(tags_dt[, .N] == 0){
-      warning(sprintf("Artist %s not found", current_artist))
+  tags <- lapply(seq_along(results), function(i) {
+    if (is_failure(results[[i]])) {
+      warning(sprintf("No tags for artist %s: %s", artist_vector[i], results[[i]]$message), call. = FALSE)
+      return(NULL)
     }
-    dt_list[[dt_index]] <<- tags_dt
-    setTxtProgressBar(pb, getTxtProgressBar(pb) + 1L)
-  }
+    if (nrow(results[[i]]) == 0) {
+      warning(sprintf("Artist %s has no tags", artist_vector[i]), call. = FALSE)
+    }
+    data.table(artist = rep(artist_vector[i], nrow(results[[i]])), results[[i]])
+  })
 
-  # process data in 100-url batches
-  all_indices <- 1:total
-  batches <- split(all_indices, ceiling(seq_along(all_indices) / 100))
-  for (i in 1:length(batches)) {
-    current_batch <- batches[[i]]
-    run_batch(url_list = lastfm_urls, indices = current_batch, update_data = add_data)
-  }
-
-  close(pb)
-  return(rbindlist(dt_list))
+  return(rbindlist(tags))
 }

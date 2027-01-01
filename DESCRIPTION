@@ -11,7 +11,11 @@ License: MIT
 Encoding: UTF-8
 LazyData: true
 Depends:
+    data.table (>= 1.12.0)
+Imports:
     curl (>= 3.3),
-    data.table (>= 1.12.0),
+    utils,
     xml2 (>= 1.2.0)
+Suggests:
+    testthat (>= 3.1.7)
 RoxygenNote: 6.1.1

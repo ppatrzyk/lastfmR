@@ -19,38 +19,22 @@ get_similar <- function(artist) {
     stop("Supply one artist only")
   }
 
-  lastfm_url <- paste0(
-    api_root,
-    "artist.getsimilar&",
-    "artist=",
-    URLencode(artist),
-    "&autocorrect=0",
-    "&api_key=",
-    api_key
-  )
-
-  first_url_conn <- curl(lastfm_url)
-  page_check <- try(readLines(first_url_conn), silent = TRUE)
-  close(first_url_conn)
-
-  if(class(page_check)[1] == "try-error"){
-    # todo connection problems vs invalid artist (?)
-    stop("Invalid artist")
+  edgelist <- fetch(
+    build_urls("artist.getsimilar", artist = artist, autocorrect = 0),
+    function(parsed_xml) {
+      node <- xml_find_first(parsed_xml, "./similarartists")
+      entries <- xml_find_all(node, "./artist")
+      data.table(
+        From = rep(xml_attr(node, "artist"), length(entries)),
+        To = child_text(entries, "name"),
+        match = as.numeric(child_text(entries, "match"))
+      )
+    },
+    show_progress = FALSE
+  )[[1]]
+  if (is_failure(edgelist)) {
+    stop("last.fm returned no data: ", edgelist$message, call. = FALSE)
   }
-
-  parsed_xml <- read_xml(paste(page_check, collapse = '\n'))
-  statusline <- xml_find_first(parsed_xml, ".//similarartists")
-  from_artist <- xml_attr(statusline, 'artist')
-
-  to_nodes <- xml_find_all(parsed_xml, ".//artist")
-  to_names <- xml_text(xml_find_all(parsed_xml, ".//name"))
-  to_match <- xml_text(xml_find_all(parsed_xml, ".//match"))
-
-  edgelist <- data.table(
-    From = rep(from_artist, length(to_names)),
-    To = to_names,
-    match = to_match
-  )
 
   return(edgelist)
 }
