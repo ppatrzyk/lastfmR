@@ -17,5 +17,6 @@ Imports:
     utils,
     xml2 (>= 1.2.0)
 Suggests:
-    testthat (>= 3.1.7)
+    testthat (>= 3.1.7),
+    withr
 RoxygenNote: 6.1.1

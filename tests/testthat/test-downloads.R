@@ -70,3 +70,16 @@ test_that("only the first 10,000 tracks are requested", {
   expect_equal(nrow(tracks), 10000)
   expect_equal(tracks$scrobbles[1], 3e9)
 })
+
+test_that("your own key is used when LASTFM_API_KEY is set", {
+  withr::local_envvar(LASTFM_API_KEY = "mine")
+  calls <- mock_lastfm(function(url) scrobble_page(1, 10, 1))
+  quietly(get_scrobbles("user"))
+  expect_equal(param(calls$urls[1], "api_key"), "mine")
+})
+
+test_that("a refused package key says how to set your own", {
+  withr::local_envvar(LASTFM_API_KEY = NA)
+  mock_lastfm(function(url) lfm_error(10, "Invalid API key"))
+  expect_error(quietly(get_scrobbles("user")), "LASTFM_API_KEY")
+})

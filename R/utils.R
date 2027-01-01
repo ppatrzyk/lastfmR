@@ -6,14 +6,19 @@ NULL
 
 #api variables
 api_root <- "https://ws.audioscrobbler.com/2.0/?method="
-api_key <- "23fadd845ffb9a4ece7caeaecd74c94e"
+default_api_key <- "23fadd845ffb9a4ece7caeaecd74c94e"
 
 # last.fm's own temporary errors: operation failed, offline, temporary error, rate limit
 temporary_errors <- c(8L, 11L, 16L, 29L)
 
+# the user's own key, if LASTFM_API_KEY is set, and otherwise the key of the package
+api_key <- function() {
+  Sys.getenv("LASTFM_API_KEY", unset = default_api_key)
+}
+
 # build the addresses of API calls, one for each value of the longest parameter
 build_urls <- function(method, ...) {
-  params <- c(list(...), api_key = api_key)
+  params <- c(list(...), api_key = api_key())
   pairs <- Map(function(name, value) paste0("&", name, "=", curl_escape(value)), names(params), params)
   do.call(paste0, c(api_root, method, unname(pairs)))
 }
@@ -53,7 +58,12 @@ read_answer <- function(content, extract) {
   if (!identical(xml_attr(parsed_xml, "status"), "ok")) {
     error <- xml_find_first(parsed_xml, "./error")
     code <- as.integer(xml_attr(error, "code"))
-    return(failure(xml_text(error), code, temporary = code %in% temporary_errors))
+    message <- xml_text(error)
+    # say what to do when last.fm refuses the key of the package
+    if (grepl("API key", message) && !nzchar(Sys.getenv("LASTFM_API_KEY"))) {
+      message <- paste0(message, ". Set your own key with Sys.setenv(LASTFM_API_KEY = \"your key\")")
+    }
+    return(failure(message, code, temporary = code %in% temporary_errors))
   }
   extract(parsed_xml)
 }
