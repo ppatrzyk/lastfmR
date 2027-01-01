@@ -11,6 +11,14 @@ devtools::install_github("ppatrzyk/lastfmR")
 
 The package requires as dependencies [`curl`](https://cran.r-project.org/web/packages/curl/), [`data.table`](https://cran.r-project.org/web/packages/data.table/) and [`xml2`](https://cran.r-project.org/web/packages/xml2/index.html).
 
+## API key
+
+The package comes with a last.fm API key, but last.fm can refuse it (for example, with `Pro Required`). You can use your own key instead: [create one](https://www.last.fm/api/account/create) and set it before you call the package, or add `LASTFM_API_KEY=your key` to your `.Renviron` file.
+
+```R
+Sys.setenv(LASTFM_API_KEY = "your key")
+```
+
 ## Usage
 
 ### get_scrobbles
